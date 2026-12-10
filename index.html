@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Вдвоём — Telegram Mini App для парочек</title>
-  <!-- Официальный Telegram WebApp SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,59 +17,32 @@
         extend: {
           fontFamily: {
             sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-          },
-          colors: {
-            tg: {
-              blue: '#2481cc',
-              blueDark: '#5288c1',
-              bgLight: '#efeff4',
-              cardLight: '#ffffff',
-              bgDark: '#18222d',
-              cardDark: '#212d3b',
-              secondaryDark: '#131b24',
-            }
           }
         }
       }
     }
   </script>
   <style>
-    * {
-      -webkit-tap-highlight-color: transparent;
-      box-sizing: border-box;
-    }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      margin: 0;
-      padding: 0;
-      overflow-x: hidden;
-      user-select: none;
+      margin: 0; padding: 0; overflow-x: hidden; user-select: none;
     }
-    input, textarea, select {
-      user-select: text;
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
+    input, textarea, select { user-select: text; -webkit-appearance: none; appearance: none; }
+    input[type="date"] { min-height: 40px; display: block; width: 100%; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @keyframes popCheck {
       0% { transform: scale(0.8); }
       50% { transform: scale(1.18); }
       100% { transform: scale(1); }
     }
-    .animate-check {
-      animation: popCheck 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
+    .animate-check { animation: popCheck 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
     @keyframes slideUp {
       from { transform: translateY(100%); opacity: 0.5; }
       to { transform: translateY(0); opacity: 1; }
     }
-    .animate-sheet {
-      animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
+    .animate-sheet { animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
   </style>
 </head>
 <body class="bg-[#efeff4] dark:bg-[#131b24] flex justify-center items-center min-h-screen sm:py-6 transition-colors duration-300">
@@ -78,7 +51,7 @@
 
     <!-- Шапка приложения -->
     <header class="bg-white/90 dark:bg-[#212d3b]/95 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 px-4 pt-3 pb-2.5 z-20 shrink-0">
-      <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-500 to-pink-500 flex items-center justify-center text-white shadow-sm">
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -88,13 +61,12 @@
           <div>
             <div class="flex items-center gap-1.5">
               <h1 class="text-[15px] font-bold leading-tight tracking-tight">Вдвоём</h1>
-              <span id="tg-status-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Telegram</span>
+              <span id="sync-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">Офлайн</span>
             </div>
-            <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">Локальный режим • готов к синхронизации</p>
+            <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">Ваше общее пространство</p>
           </div>
         </div>
 
-        <!-- Переключатель темы -->
         <button onclick="toggleTheme()" title="Переключить тему" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-95 transition">
           <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
@@ -104,19 +76,6 @@
           </svg>
         </button>
       </div>
-
-      <!-- Панель переключения роли (пока не подключена облачная БД) -->
-      <div class="bg-slate-100 dark:bg-[#131b24] p-1 rounded-xl flex items-center justify-between text-xs">
-        <span class="text-[11px] text-slate-500 dark:text-slate-400 pl-2 font-medium">Смотреть от лица:</span>
-        <div class="flex gap-1">
-          <button id="role-btn-me" onclick="switchRole('me')" class="px-3 py-1 rounded-lg font-semibold transition-all duration-200 bg-white dark:bg-[#2481cc] text-slate-900 dark:text-white shadow-sm">
-            👤 <span id="role-label-me">Я</span>
-          </button>
-          <button id="role-btn-partner" onclick="switchRole('partner')" class="px-3 py-1 rounded-lg font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400">
-            💕 <span id="role-label-partner">Партнёр</span>
-          </button>
-        </div>
-      </div>
     </header>
 
     <!-- Основная область контента -->
@@ -124,7 +83,7 @@
     </main>
 
     <!-- Плавающая кнопка добавления -->
-    <button id="fab-add" onclick="openCurrentModal()" class="absolute bottom-20 right-4 px-4 py-3.5 rounded-2xl bg-[#2481cc] hover:bg-[#1f72b5] text-white shadow-lg shadow-sky-500/30 flex items-center gap-1.5 font-semibold text-sm active:scale-95 transition z-20">
+    <button id="fab-add" onclick="openCurrentModal()" class="hidden absolute bottom-20 right-4 px-4 py-3.5 rounded-2xl bg-[#2481cc] hover:bg-[#1f72b5] text-white shadow-lg shadow-sky-500/30 flex items-center gap-1.5 font-semibold text-sm active:scale-95 transition z-20">
       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
       </svg>
@@ -132,7 +91,7 @@
     </button>
 
     <!-- Нижняя панель навигации -->
-    <nav class="bg-white/95 dark:bg-[#212d3b]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 px-2 pt-1.5 pb-5 sm:pb-3 flex justify-around items-center z-20 shrink-0">
+    <nav id="bottom-nav" class="hidden bg-white/95 dark:bg-[#212d3b]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 px-2 pt-1.5 pb-5 sm:pb-3 flex justify-around items-center z-20 shrink-0">
       <button onclick="switchTab('todos')" id="nav-todos" class="nav-item flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl text-[#2481cc] dark:text-sky-400 transition">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -162,13 +121,13 @@
       </button>
     </nav>
 
-    <!-- Всплывающее уведомление (Toast) -->
-    <div id="toast" class="pointer-events-none opacity-0 transition-all duration-300 transform translate-y-2 absolute top-28 left-1/2 -translate-x-1/2 bg-slate-900/90 dark:bg-white/95 text-white dark:text-slate-900 text-xs font-medium px-4 py-2.5 rounded-full shadow-xl z-50 whitespace-nowrap flex items-center gap-2">
+    <!-- Всплывающее уведомление -->
+    <div id="toast" class="pointer-events-none opacity-0 transition-all duration-300 transform translate-y-2 absolute top-20 left-1/2 -translate-x-1/2 bg-slate-900/90 dark:bg-white/95 text-white dark:text-slate-900 text-xs font-medium px-4 py-2.5 rounded-full shadow-xl z-50 whitespace-nowrap flex items-center gap-2">
       <span id="toast-icon">✅</span>
       <span id="toast-text">Готово</span>
     </div>
 
-    <!-- Модальное окно (Bottom Sheet) -->
+    <!-- Модальное окно -->
     <div id="modal-backdrop" onclick="closeModal()" class="hidden absolute inset-0 bg-black/50 backdrop-blur-[2px] z-40 flex items-end">
       <div id="modal-sheet" onclick="event.stopPropagation()" class="w-full bg-white dark:bg-[#212d3b] rounded-t-3xl p-5 pb-8 shadow-2xl animate-sheet space-y-4">
       </div>
@@ -177,172 +136,321 @@
   </div>
 
   <script>
+    // =========================================================================
+    // ТВОИ КЛЮЧИ SUPABASE (Project Settings -> API Keys)
+    // =========================================================================
+    const SUPABASE_URL = 'https://pjuclpeedesbkqfuplqe.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_wU906ayG6LSZOU7WIKL7KA_2xa-P9M3';
     const BOT_USERNAME = 'vdvoem_couple_bot';
-    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 
-    // Виброотклик Telegram
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    let db = null;
+    let realtimeChannel = null;
+
+    if (window.supabase && SUPABASE_URL.startsWith('http') && !SUPABASE_ANON_KEY.includes('ВСТАВЬ_СЮДА')) {
+      db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    // Скрытие клавиатуры на iOS при тапе вне полей ввода
+    function setupGlobalKeyboardDismiss() {
+      const dismissHandler = (e) => {
+        const active = document.activeElement;
+        if (!active) return;
+        if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return;
+        if (!e.target.closest('input, textarea, select, label')) {
+          active.blur();
+        }
+      };
+      document.addEventListener('touchstart', dismissHandler, { passive: true });
+      document.addEventListener('mousedown', dismissHandler, { passive: true });
+    }
+
     function haptic(type = 'light') {
       try {
         if (!tg || !tg.HapticFeedback) return;
-        if (['success', 'warning', 'error'].includes(type)) {
-          tg.HapticFeedback.notificationOccurred(type);
-        } else {
-          tg.HapticFeedback.impactOccurred(type);
-        }
+        if (['success', 'warning', 'error'].includes(type)) tg.HapticFeedback.notificationOccurred(type);
+        else tg.HapticFeedback.impactOccurred(type);
       } catch (e) {}
     }
 
-    // Генерация случайного кода комнаты для новой пары
     function generateInviteCode() {
-      const num = Math.floor(1000 + Math.random() * 9000);
-      return `LOVE-${num}`;
+      return `LOVE-${Math.floor(1000 + Math.random() * 9000)}`;
     }
 
-    // Дата ~418 дней назад по умолчанию
-    function getDefaultStartDate() {
-      const d = new Date();
-      d.setDate(d.getDate() - 418);
-      return d.toISOString().split('T')[0];
+    function getTodayDate() {
+      return new Date().toISOString().split('T')[0];
     }
 
-    const DEFAULT_STATE = {
+    function getCurrentTelegramUser() {
+      const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (user) {
+        const cleanName = user.first_name && /[a-zA-Zа-яА-ЯёЁ]/.test(user.first_name)
+          ? user.first_name.trim()
+          : (user.username || 'Участник');
+        return { id: String(user.id), name: cleanName };
+      }
+      let browserId = localStorage.getItem('vdvoem_browser_uid');
+      if (!browserId) {
+        browserId = 'web_' + Math.random().toString(36).slice(2, 9);
+        localStorage.setItem('vdvoem_browser_uid', browserId);
+      }
+      return { id: browserId, name: 'Я' };
+    }
+
+    const LOCAL_KEY = 'vdvoem_local_session_v1';
+
+    let session = {
       theme: 'light',
       themeManual: false,
-      currentRole: 'me',
       activeTab: 'todos',
       todoFilter: 'Все',
       wishlistView: 'partner',
-      profile: {
-        meName: 'Кирилл',
-        partnerName: 'Алина',
-        inviteCode: generateInviteCode(),
-        joinedCode: '',
-        startDate: getDefaultStartDate(),
-        streakDays: 12,
-        monthlyLimit: 85000
-      },
-      todos: [
-        { id: 1, title: 'Купить оливковое масло, авокадо и лосось', category: 'Покупки', done: false, author: 'partner', time: 'Сегодня, 14:20' },
-        { id: 2, title: 'Оплатить интернет и счёт за электричество', category: 'Дом', done: false, author: 'me', time: 'Сегодня, 11:05' },
-        { id: 3, title: 'Забронировать столик на пятницу в 20:00', category: 'Планы', done: true, author: 'me', time: 'Вчера' },
-        { id: 4, title: 'Забрать плед из пункта выдачи Ozon', category: 'Покупки', done: false, author: 'partner', time: 'Вчера' }
-      ],
-      expenses: [
-        { id: 101, amount: 3450, category: 'Продукты', comment: 'ВкусВилл на неделю', paidBy: 'me', isShared: true, date: 'Сегодня' },
-        { id: 102, amount: 2800, category: 'Кафе/Свидания', comment: 'Ужин в ресторане', paidBy: 'partner', isShared: true, date: 'Вчера' },
-        { id: 103, amount: 12500, category: 'Дом/ЖКХ', comment: 'Коммуналка и интернет', paidBy: 'me', isShared: true, date: '3 дня назад' },
-        { id: 104, amount: 950, category: 'Транспорт', comment: 'Такси после кино', paidBy: 'partner', isShared: true, date: '4 дня назад' },
-        { id: 105, amount: 4200, category: 'Подарки', comment: 'Сюрприз на годовщину (скрыто)', paidBy: 'me', isShared: false, date: '5 дней назад' }
-      ],
-      goals: [
-        { id: 201, title: 'Отпуск у моря 🌴', current: 45000, target: 120000, color: 'from-sky-500 to-cyan-400' },
-        { id: 202, title: 'Новый диван в гостиную 🛋️', current: 18000, target: 50000, color: 'from-violet-500 to-purple-400' }
-      ],
-      wishlist: [
-        { id: 301, owner: 'partner', title: 'Беспроводные наушники Sony WH-1000XM5', price: 27900, link: 'https://ozon.ru', bookedBy: null },
-        { id: 302, owner: 'partner', title: 'Сертификат в СПА на двоих', price: 8500, link: '', bookedBy: 'me' },
-        { id: 303, owner: 'me', title: 'Механическая клавиатура Keychron K2', price: 11500, link: 'https://ozon.ru', bookedBy: 'partner' }
-      ]
+      userId: '',
+      userName: '',
+      roomCode: '',
+      myRole: 'creator',
+      pendingInvite: null
     };
 
-    const STORAGE_KEY = 'tg_couple_miniapp_v2';
-    let state = loadState();
+    let roomData = {
+      creatorId: '',
+      creatorName: '',
+      partnerId: '',
+      partnerName: '',
+      status: 'pending',
+      startDate: getTodayDate(),
+      streakDays: 1,
+      monthlyLimit: 50000,
+      todos: [],
+      expenses: [],
+      goals: [],
+      wishlist: []
+    };
 
-    function loadState() {
+    function loadLocalSession() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          return {
-            ...DEFAULT_STATE,
-            ...parsed,
-            profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) }
-          };
-        }
-      } catch (e) {
-        console.error('Ошибка чтения localStorage', e);
-      }
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const saved = localStorage.getItem(LOCAL_KEY);
+        if (saved) Object.assign(session, JSON.parse(saved));
+      } catch (e) {}
     }
 
-    function saveState() {
+    function saveLocalSession() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.error('Ошибка сохранения localStorage', e);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify({
+          theme: session.theme,
+          themeManual: session.themeManual,
+          userName: session.userName,
+          roomCode: session.roomCode,
+          myRole: session.myRole
+        }));
+      } catch (e) {}
+    }
+
+    // --- РАБОТА С SUPABASE ---
+    function setSyncBadge(online, text) {
+      const badge = document.getElementById('sync-badge');
+      if (!badge) return;
+      if (online) {
+        badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+        badge.textContent = text || 'Онлайн';
+      } else {
+        badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400';
+        badge.textContent = text || 'Локально';
       }
     }
 
-    // Инициализация Telegram WebApp SDK
-    function initTelegramSDK() {
-      if (!tg) return;
-      try {
-        tg.ready();
-        tg.expand();
-        if (tg.disableVerticalSwipes) {
-          tg.disableVerticalSwipes();
-        }
+    async function fetchRoomFromDB(code) {
+      if (!db || !code) return null;
+      const { data, error } = await db
+        .from('couple_rooms')
+        .select('*')
+        .eq('code', code.toUpperCase())
+        .maybeSingle();
+      if (error) {
+        console.error('Supabase fetch error:', error);
+        return null;
+      }
+      return data;
+    }
 
-        // Подтягиваем реальное имя пользователя из Telegram
-        const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
-        if (user && user.first_name) {
-          state.profile.meName = user.first_name;
-        }
+    async function pushRoomToDB() {
+      if (!db || !session.roomCode) return;
+      const payload = {
+        code: session.roomCode,
+        creator_id: roomData.creatorId,
+        creator_name: roomData.creatorName,
+        partner_id: roomData.partnerId || null,
+        partner_name: roomData.partnerName || null,
+        status: roomData.status,
+        data: {
+          startDate: roomData.startDate,
+          streakDays: roomData.streakDays,
+          monthlyLimit: roomData.monthlyLimit,
+          todos: roomData.todos,
+          expenses: roomData.expenses,
+          goals: roomData.goals,
+          wishlist: roomData.wishlist
+        },
+        updated_at: new Date().toISOString()
+      };
 
-        // Проверяем код приглашения из ссылки ?startapp=LOVE-XXXX
-        const startParam = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-        if (startParam && startParam.startsWith('LOVE-')) {
-          state.profile.joinedCode = startParam;
-        }
+      const { error } = await db.from('couple_rooms').upsert(payload);
+      if (error) {
+        console.error('Supabase upsert error:', error);
+        setSyncBadge(false, 'Ошибка сети');
+      } else {
+        setSyncBadge(true, 'Синхронизировано');
+      }
+    }
 
-        // Синхронизируем тему с Telegram (если пользователь не переключал вручную)
-        if (!state.themeManual && tg.colorScheme) {
-          state.theme = tg.colorScheme === 'dark' ? 'dark' : 'light';
-        }
+    function applyRemoteRow(row) {
+      if (!row) return;
+      const d = row.data || {};
+      roomData = {
+        creatorId: row.creator_id || '',
+        creatorName: row.creator_name || 'Создатель',
+        partnerId: row.partner_id || '',
+        partnerName: row.partner_name || '',
+        status: row.status || 'pending',
+        startDate: d.startDate || getTodayDate(),
+        streakDays: d.streakDays || 1,
+        monthlyLimit: d.monthlyLimit || 50000,
+        todos: Array.isArray(d.todos) ? d.todos : [],
+        expenses: Array.isArray(d.expenses) ? d.expenses : [],
+        goals: Array.isArray(d.goals) ? d.goals : [],
+        wishlist: Array.isArray(d.wishlist) ? d.wishlist : []
+      };
+      session.myRole = (roomData.creatorId === session.userId) ? 'creator' : 'partner';
+      saveLocalSession();
+      render();
+    }
 
-        tg.onEvent('themeChanged', () => {
-          if (!state.themeManual && tg.colorScheme) {
-            state.theme = tg.colorScheme === 'dark' ? 'dark' : 'light';
-            applyTheme();
+    function subscribeToRoom(code) {
+      if (!db || !code) return;
+      if (realtimeChannel) {
+        db.removeChannel(realtimeChannel);
+      }
+      realtimeChannel = db
+        .channel(`room_${code}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'couple_rooms', filter: `code=eq.${code}` },
+          (payload) => {
+            if (payload.new) {
+              applyRemoteRow(payload.new);
+              setSyncBadge(true, 'Онлайн');
+            }
           }
+        )
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') setSyncBadge(true, 'Онлайн');
         });
-
-        saveState();
-      } catch (e) {
-        console.warn('Telegram SDK warning:', e);
-      }
     }
 
-    // --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ---
+    // --- ИНИЦИАЛИЗАЦИЯ ---
+    async function initApp() {
+      setupGlobalKeyboardDismiss();
+      loadLocalSession();
+
+      const tgUser = getCurrentTelegramUser();
+      session.userId = tgUser.id;
+      if (!session.userName) session.userName = tgUser.name;
+
+      let inviteParam = '';
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+          if (!session.themeManual && tg.colorScheme) {
+            session.theme = tg.colorScheme === 'dark' ? 'dark' : 'light';
+          }
+          const rawStart = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+          if (rawStart && rawStart.toUpperCase().startsWith('LOVE-')) {
+            inviteParam = rawStart.toUpperCase();
+          }
+        } catch (e) {}
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      if (!inviteParam && urlParams.get('startapp')) {
+        inviteParam = urlParams.get('startapp').toUpperCase();
+      }
+
+      applyTheme();
+
+      if (inviteParam && inviteParam !== session.roomCode) {
+        const invitedRoom = await fetchRoomFromDB(inviteParam);
+        if (invitedRoom) {
+          if (invitedRoom.creator_id === session.userId || invitedRoom.partner_id === session.userId) {
+            session.roomCode = invitedRoom.code;
+            applyRemoteRow(invitedRoom);
+            subscribeToRoom(session.roomCode);
+            return;
+          }
+          session.pendingInvite = invitedRoom;
+          render();
+          return;
+        }
+      }
+
+      if (session.roomCode) {
+        const existing = await fetchRoomFromDB(session.roomCode);
+        if (existing) {
+          applyRemoteRow(existing);
+          subscribeToRoom(session.roomCode);
+          return;
+        } else {
+          session.roomCode = '';
+          saveLocalSession();
+        }
+      }
+
+      setSyncBadge(Boolean(db), db ? 'Готово к работе' : 'Нет ключа ANON');
+      render();
+    }
+
+    // --- ВСПОМОГАТЕЛЬНЫЕ ---
+    function getMyName() {
+      return session.myRole === 'creator'
+        ? (roomData.creatorName || session.userName || 'Вы')
+        : (roomData.partnerName || session.userName || 'Вы');
+    }
+
+    function getPartnerName() {
+      if (session.myRole === 'creator') {
+        return roomData.partnerName || 'Ожидаем партнёра';
+      }
+      return roomData.creatorName || 'Партнёр';
+    }
+
+    function getAuthorLabel(role) {
+      if (role === 'creator') return roomData.creatorName || 'Создатель';
+      return roomData.partnerName || 'Партнёр';
+    }
+
     function formatMoney(num) {
       return Number(num).toLocaleString('ru-RU') + ' ₽';
     }
 
     function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      return String(str || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function calculateDaysTogether() {
-      if (!state.profile.startDate) return 1;
-      const start = new Date(state.profile.startDate);
-      const now = new Date();
-      const diff = Math.floor((now - start) / (1000 * 60 * 60 * 24));
-      return diff >= 0 ? diff : 0;
+      if (!roomData.startDate) return 1;
+      const diff = Math.floor((new Date() - new Date(roomData.startDate)) / (1000 * 60 * 60 * 24));
+      return diff >= 0 ? diff + 1 : 1;
     }
 
     function openExternalLink(url) {
       if (!url) return;
       const fullUrl = url.startsWith('http') ? url : `https://${url}`;
       haptic('light');
-      if (tg && tg.openLink) {
-        tg.openLink(fullUrl);
-      } else {
-        window.open(fullUrl, '_blank');
-      }
+      if (tg && tg.openLink) tg.openLink(fullUrl);
+      else window.open(fullUrl, '_blank');
     }
 
     let toastTimer = null;
@@ -373,15 +481,9 @@
       return map[cat] || { icon: '✨', bg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' };
     }
 
-    // --- ТЕМА И РОЛЬ ---
     function applyTheme() {
-      const root = document.documentElement;
-      const isDark = state.theme === 'dark';
-      if (isDark) {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
+      const isDark = session.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
       if (tg) {
         try {
           tg.setHeaderColor(isDark ? '#212d3b' : '#ffffff');
@@ -392,52 +494,34 @@
 
     function toggleTheme() {
       haptic('light');
-      state.theme = state.theme === 'light' ? 'dark' : 'light';
-      state.themeManual = true;
-      saveState();
+      session.theme = session.theme === 'light' ? 'dark' : 'light';
+      session.themeManual = true;
+      saveLocalSession();
       applyTheme();
-      showToast(state.theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', state.theme === 'dark' ? '🌙' : '☀️');
     }
 
-    function switchRole(role) {
-      haptic('light');
-      state.currentRole = role;
-      saveState();
-      updateHeaderRoleUI();
-      render();
-      const name = role === 'me' ? state.profile.meName : state.profile.partnerName;
-      showToast(`Режим просмотра: ${name}`, role === 'me' ? '👤' : '💕');
-    }
-
-    function updateHeaderRoleUI() {
-      document.getElementById('role-label-me').textContent = `Я (${state.profile.meName})`;
-      document.getElementById('role-label-partner').textContent = `Партнёр (${state.profile.partnerName})`;
-
-      const btnMe = document.getElementById('role-btn-me');
-      const btnPartner = document.getElementById('role-btn-partner');
-      if (state.currentRole === 'me') {
-        btnMe.className = 'px-2.5 py-1 rounded-lg font-semibold transition-all duration-200 bg-white dark:bg-[#2481cc] text-slate-900 dark:text-white shadow-sm';
-        btnPartner.className = 'px-2.5 py-1 rounded-lg font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400';
-      } else {
-        btnPartner.className = 'px-2.5 py-1 rounded-lg font-semibold transition-all duration-200 bg-white dark:bg-rose-500 text-slate-900 dark:text-white shadow-sm';
-        btnMe.className = 'px-2.5 py-1 rounded-lg font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400';
-      }
-    }
-
-    // --- НАВИГАЦИЯ ---
     function switchTab(tab) {
       haptic('light');
-      state.activeTab = tab;
-      saveState();
+      session.activeTab = tab;
       updateNavUI();
       render();
     }
 
     function updateNavUI() {
-      const tabs = ['todos', 'budget', 'goals', 'couple'];
-      tabs.forEach(t => {
+      const nav = document.getElementById('bottom-nav');
+      const fab = document.getElementById('fab-add');
+      const fabLabel = document.getElementById('fab-label');
+
+      if (!session.roomCode || session.pendingInvite) {
+        nav.classList.add('hidden');
+        fab.classList.add('hidden');
+        return;
+      }
+
+      nav.classList.remove('hidden');
+      ['todos', 'budget', 'goals', 'couple'].forEach(t => {
         const el = document.getElementById(`nav-${t}`);
-        if (t === state.activeTab) {
+        if (t === session.activeTab) {
           el.classList.remove('text-slate-400', 'dark:text-slate-500');
           el.classList.add('text-[#2481cc]', 'dark:text-sky-400');
         } else {
@@ -446,15 +530,13 @@
         }
       });
 
-      const fab = document.getElementById('fab-add');
-      const fabLabel = document.getElementById('fab-label');
-      if (state.activeTab === 'todos') {
+      if (session.activeTab === 'todos') {
         fab.classList.remove('hidden');
         fabLabel.textContent = 'Задача';
-      } else if (state.activeTab === 'budget') {
+      } else if (session.activeTab === 'budget') {
         fab.classList.remove('hidden');
         fabLabel.textContent = 'Расход';
-      } else if (state.activeTab === 'goals') {
+      } else if (session.activeTab === 'goals') {
         fab.classList.remove('hidden');
         fabLabel.textContent = 'Желание';
       } else {
@@ -462,16 +544,209 @@
       }
     }
 
-    // --- РЕНДЕРИНГ ЭКРАНОВ ---
+    // --- ЭКРАНЫ СОЗДАНИЯ КОМНАТЫ И ПРИНЯТИЯ ПРИГЛАШЕНИЯ ---
+    function renderWelcomeScreen() {
+      if (session.pendingInvite) {
+        const inv = session.pendingInvite;
+        return `
+          <div class="bg-white dark:bg-[#212d3b] rounded-3xl p-6 shadow-sm space-y-5 mt-3 text-center">
+            <div class="w-16 h-16 mx-auto rounded-full bg-gradient-to-tr from-rose-500 to-pink-500 text-white flex items-center justify-center text-3xl shadow-md">
+              💌
+            </div>
+            <div class="space-y-1.5">
+              <span class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-sky-500/15 text-[#2481cc] dark:text-sky-400">
+                Комната ${escapeHtml(inv.code)}
+              </span>
+              <h2 class="text-xl font-bold pt-2">${escapeHtml(inv.creator_name)} приглашает тебя в «Вдвоём»</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                После подтверждения у вас появится общее пространство для списка покупок, бюджета, копилок и вишлистов.
+              </p>
+            </div>
+
+            <form onsubmit="acceptInvite(event)" class="space-y-3 text-left">
+              <div>
+                <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Как вас подписать для партнёра?</label>
+                <input id="accept-my-name" type="text" enterkeyhint="done" required value="${escapeHtml(session.userName)}" placeholder="Ваше имя" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-3 text-sm font-medium outline-none" />
+              </div>
+              <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#2481cc] to-rose-500 text-white text-sm font-bold shadow-md active:scale-95 transition">
+                Принять приглашение и войти ❤️
+              </button>
+            </form>
+
+            <button onclick="declineInvite()" class="w-full py-2 text-xs text-slate-400 hover:text-slate-600 transition">
+              Создать свою отдельную комнату
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="bg-white dark:bg-[#212d3b] rounded-3xl p-5 shadow-sm space-y-4 mt-2">
+          <div class="text-center space-y-1.5">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-rose-500 to-pink-500 text-white flex items-center justify-center text-2xl shadow-md">
+              💑
+            </div>
+            <h2 class="text-lg font-bold pt-1">Создайте комнату для двоих</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Нажмите кнопку ниже — мы создадим закрытую комнату и сразу подготовим ссылку-приглашение для вашей второй половинки.
+            </p>
+          </div>
+
+          <form onsubmit="createNewRoom(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Ваше имя</label>
+              <input id="create-my-name" type="text" enterkeyhint="done" required value="${escapeHtml(session.userName)}" placeholder="Например: Кирилл" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none" />
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-[#2481cc] hover:bg-[#1f72b5] text-white text-sm font-semibold shadow-md shadow-sky-500/20 active:scale-95 transition">
+              Создать комнату и пригласить ✈️
+            </button>
+          </form>
+
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <p class="text-xs text-center text-slate-400">Партнёр уже прислал вам код комнаты?</p>
+            <form onsubmit="joinByCode(event)" class="flex gap-2">
+              <input id="join-code-input" type="text" enterkeyhint="done" placeholder="LOVE-1234" class="flex-1 bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase outline-none" />
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold active:scale-95 transition">
+                Войти
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    async function createNewRoom(e) {
+      e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
+      const myName = document.getElementById('create-my-name').value.trim() || 'Создатель';
+      const code = generateInviteCode();
+
+      session.userName = myName;
+      session.roomCode = code;
+      session.myRole = 'creator';
+
+      roomData = {
+        creatorId: session.userId,
+        creatorName: myName,
+        partnerId: '',
+        partnerName: '',
+        status: 'pending',
+        startDate: getTodayDate(),
+        streakDays: 1,
+        monthlyLimit: 50000,
+        todos: [],
+        expenses: [],
+        goals: [],
+        wishlist: []
+      };
+
+      saveLocalSession();
+      await pushRoomToDB();
+      subscribeToRoom(code);
+      updateNavUI();
+      render();
+      haptic('success');
+
+      shareInviteToTelegram();
+    }
+
+    async function acceptInvite(e) {
+      e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
+      const inv = session.pendingInvite;
+      if (!inv) return;
+
+      const myName = document.getElementById('accept-my-name').value.trim() || 'Партнёр';
+      session.userName = myName;
+      session.roomCode = inv.code;
+      session.myRole = 'partner';
+      session.pendingInvite = null;
+
+      applyRemoteRow(inv);
+      roomData.partnerId = session.userId;
+      roomData.partnerName = myName;
+      roomData.status = 'active';
+
+      saveLocalSession();
+      await pushRoomToDB();
+      subscribeToRoom(session.roomCode);
+      updateNavUI();
+      render();
+      haptic('success');
+      showToast(`Вы в паре с ${roomData.creatorName}!`, '❤️');
+    }
+
+    function declineInvite() {
+      session.pendingInvite = null;
+      render();
+    }
+
+    async function joinByCode(e) {
+      e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
+      const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+      if (!code) return;
+
+      const found = await fetchRoomFromDB(code);
+      if (!found) {
+        haptic('error');
+        showToast('Комната с таким кодом не найдена', '❌');
+        return;
+      }
+
+      if (found.creator_id === session.userId || found.partner_id === session.userId) {
+        session.roomCode = found.code;
+        applyRemoteRow(found);
+        subscribeToRoom(session.roomCode);
+        updateNavUI();
+        render();
+        return;
+      }
+
+      session.pendingInvite = found;
+      render();
+    }
+
+    // --- РЕНДЕР ОСНОВНЫХ ЭКРАНОВ ---
     function render() {
       const container = document.getElementById('main-content');
-      if (state.activeTab === 'todos') {
-        container.innerHTML = renderTodosScreen();
-      } else if (state.activeTab === 'budget') {
-        container.innerHTML = renderBudgetScreen();
-      } else if (state.activeTab === 'goals') {
-        container.innerHTML = renderGoalsScreen();
-      } else if (state.activeTab === 'couple') {
+      const subtitle = document.getElementById('header-subtitle');
+
+      if (!session.roomCode || session.pendingInvite) {
+        subtitle.textContent = 'Подключение пары';
+        updateNavUI();
+        container.innerHTML = renderWelcomeScreen();
+        return;
+      }
+
+      if (roomData.status === 'pending') {
+        subtitle.textContent = `Код ${session.roomCode} • ждём партнёра`;
+      } else {
+        subtitle.textContent = `${getMyName()} + ${getPartnerName()}`;
+      }
+
+      updateNavUI();
+
+      const waitingBanner = roomData.status === 'pending' ? `
+        <div class="bg-gradient-to-r from-sky-500/15 to-rose-500/15 border border-sky-500/25 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-100">Ожидаем согласия партнёра ⏳</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Отправьте ссылку, чтобы объединить списки</p>
+          </div>
+          <button onclick="shareInviteToTelegram()" class="px-3 py-2 rounded-xl bg-[#2481cc] text-white text-xs font-semibold shrink-0 active:scale-95 transition">
+            Пригласить ✈️
+          </button>
+        </div>
+      ` : '';
+
+      if (session.activeTab === 'todos') {
+        container.innerHTML = waitingBanner + renderTodosScreen();
+      } else if (session.activeTab === 'budget') {
+        container.innerHTML = waitingBanner + renderBudgetScreen();
+      } else if (session.activeTab === 'goals') {
+        container.innerHTML = waitingBanner + renderGoalsScreen();
+      } else if (session.activeTab === 'couple') {
         container.innerHTML = renderCoupleScreen();
       }
     }
@@ -479,39 +754,39 @@
     // 1. ДЕЛА И ПОКУПКИ
     function renderTodosScreen() {
       const filters = ['Все', 'Покупки', 'Дом', 'Планы'];
-      const filtered = state.todoFilter === 'Все'
-        ? state.todos
-        : state.todos.filter(t => t.category === state.todoFilter);
+      const filtered = session.todoFilter === 'Все'
+        ? roomData.todos
+        : roomData.todos.filter(t => t.category === session.todoFilter);
 
       const sorted = [...filtered].sort((a, b) => Number(a.done) - Number(b.done));
-      const doneCount = state.todos.filter(t => t.done).length;
+      const doneCount = roomData.todos.filter(t => t.done).length;
 
       return `
         <div class="bg-white dark:bg-[#212d3b] rounded-2xl p-4 shadow-sm flex items-center justify-between">
           <div>
             <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Общий список пары</p>
-            <h2 class="text-lg font-bold mt-0.5">Выполнено ${doneCount} из ${state.todos.length}</h2>
+            <h2 class="text-lg font-bold mt-0.5">
+              ${roomData.todos.length === 0 ? 'Пока нет задач' : `Выполнено ${doneCount} из ${roomData.todos.length}`}
+            </h2>
           </div>
           <div class="flex items-center gap-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-3 py-1.5 rounded-xl text-xs font-semibold">
-            <span>🔥 Стрик ${state.profile.streakDays} дн.</span>
+            <span>🔥 День ${roomData.streakDays}</span>
           </div>
         </div>
 
         <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
           ${filters.map(f => {
-            const active = state.todoFilter === f;
+            const active = session.todoFilter === f;
             return `
               <button onclick="setTodoFilter('${f}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-                active
-                  ? 'bg-[#2481cc] text-white shadow-sm'
-                  : 'bg-white dark:bg-[#212d3b] text-slate-600 dark:text-slate-300'
+                active ? 'bg-[#2481cc] text-white shadow-sm' : 'bg-white dark:bg-[#212d3b] text-slate-600 dark:text-slate-300'
               }">${f}</button>
             `;
           }).join('')}
         </div>
 
         <form onsubmit="quickAddTodo(event)" class="bg-white dark:bg-[#212d3b] rounded-2xl p-2 pl-3.5 shadow-sm flex items-center gap-2">
-          <input id="quick-todo-input" type="text" placeholder="Быстро добавить дело или покупку..." class="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400" />
+          <input id="quick-todo-input" type="text" enterkeyhint="done" placeholder="Добавить дело или покупку..." class="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400" />
           <select id="quick-todo-cat" class="bg-slate-100 dark:bg-slate-800 text-xs font-medium rounded-xl px-2 py-2 outline-none">
             <option value="Покупки">🛍️ Покупки</option>
             <option value="Дом">🏠 Дом</option>
@@ -522,23 +797,23 @@
 
         <div class="space-y-2">
           ${sorted.length === 0 ? `
-            <div class="text-center py-10 text-slate-400 text-sm">
-              В этой категории пока пусто ✨
+            <div class="bg-white/60 dark:bg-[#212d3b]/60 rounded-2xl p-8 text-center space-y-1.5">
+              <div class="text-2xl">📝</div>
+              <p class="text-sm font-semibold">Список дел пуст</p>
+              <p class="text-xs text-slate-400">Добавьте первую задачу — партнёр сразу увидит её у себя</p>
             </div>
           ` : sorted.map(todo => {
             const meta = getCategoryMeta(todo.category);
-            const isMe = todo.author === 'me';
-            const authorLabel = isMe ? state.profile.meName : state.profile.partnerName;
-            const badgeClass = isMe
+            const isCreator = todo.author === 'creator';
+            const authorLabel = getAuthorLabel(todo.author);
+            const badgeClass = isCreator
               ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
               : 'bg-rose-500/15 text-rose-600 dark:text-rose-400';
 
             return `
               <div class="bg-white dark:bg-[#212d3b] rounded-2xl p-3.5 shadow-sm flex items-start gap-3 transition-all duration-200 ${todo.done ? 'opacity-60' : ''}">
                 <button onclick="toggleTodo(${todo.id})" class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
-                  todo.done
-                    ? 'bg-emerald-500 border-emerald-500 text-white animate-check'
-                    : 'border-slate-300 dark:border-slate-600 hover:border-[#2481cc]'
+                  todo.done ? 'bg-emerald-500 border-emerald-500 text-white animate-check' : 'border-slate-300 dark:border-slate-600 hover:border-[#2481cc]'
                 }">
                   ${todo.done ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
                 </button>
@@ -547,7 +822,7 @@
                   <p class="text-sm font-medium leading-snug ${todo.done ? 'line-through text-slate-400' : ''}">${escapeHtml(todo.title)}</p>
                   <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                     <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${meta.bg}">${meta.icon} ${todo.category}</span>
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${isMe ? '👤' : '💕'} ${escapeHtml(authorLabel)}</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${isCreator ? '👤' : '💕'} ${escapeHtml(authorLabel)}</span>
                     <span class="text-[10px] text-slate-400">${todo.time}</span>
                   </div>
                 </div>
@@ -566,25 +841,31 @@
 
     // 2. БЮДЖЕТ
     function renderBudgetScreen() {
-      const visibleExpenses = state.expenses.filter(e => e.isShared || e.paidBy === state.currentRole);
-      const sharedExpenses = state.expenses.filter(e => e.isShared);
+      const visibleExpenses = roomData.expenses.filter(e => e.isShared || e.paidBy === session.myRole);
+      const sharedExpenses = roomData.expenses.filter(e => e.isShared);
 
       const totalShared = sharedExpenses.reduce((sum, e) => sum + e.amount, 0);
-      const meSpent = sharedExpenses.filter(e => e.paidBy === 'me').reduce((sum, e) => sum + e.amount, 0);
+      const creatorSpent = sharedExpenses.filter(e => e.paidBy === 'creator').reduce((sum, e) => sum + e.amount, 0);
       const partnerSpent = sharedExpenses.filter(e => e.paidBy === 'partner').reduce((sum, e) => sum + e.amount, 0);
 
-      const limit = state.profile.monthlyLimit || 85000;
+      const limit = roomData.monthlyLimit || 50000;
       const limitPercent = Math.min(100, Math.round((totalShared / limit) * 100));
-      const mePercent = totalShared > 0 ? Math.round((meSpent / totalShared) * 100) : 50;
-      const partnerPercent = totalShared > 0 ? 100 - mePercent : 50;
+      const creatorPct = totalShared > 0 ? Math.round((creatorSpent / totalShared) * 100) : 50;
+      const partnerPct = totalShared > 0 ? 100 - creatorPct : 50;
 
-      // Расчёт разницы в тратах для выравнивания 50/50
-      const halfDiff = Math.round(Math.abs(meSpent - partnerSpent) / 2);
-      let balanceText = 'Вклад в общий бюджет ровно 50/50 🤝';
-      if (meSpent > partnerSpent && halfDiff > 0) {
-        balanceText = `${escapeHtml(state.profile.meName)} вложил(а) больше • для 50/50: ${formatMoney(halfDiff)}`;
-      } else if (partnerSpent > meSpent && halfDiff > 0) {
-        balanceText = `${escapeHtml(state.profile.partnerName)} вложил(а) больше • для 50/50: ${formatMoney(halfDiff)}`;
+      const creatorName = roomData.creatorName || 'Создатель';
+      const partnerName = roomData.partnerName || 'Партнёр';
+
+      const halfDiff = Math.round(Math.abs(creatorSpent - partnerSpent) / 2);
+      let balanceText = 'Расходов пока нет — добавьте первую трату';
+      if (totalShared > 0) {
+        if (creatorSpent > partnerSpent && halfDiff > 0) {
+          balanceText = `${escapeHtml(creatorName)} вложил(а) больше • для 50/50: ${formatMoney(halfDiff)}`;
+        } else if (partnerSpent > creatorSpent && halfDiff > 0) {
+          balanceText = `${escapeHtml(partnerName)} вложил(а) больше • для 50/50: ${formatMoney(halfDiff)}`;
+        } else {
+          balanceText = 'Вклад в общий бюджет ровно 50/50 🤝';
+        }
       }
 
       return `
@@ -610,25 +891,23 @@
           </div>
 
           <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Вклад в общий бюджет:</p>
-            </div>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Вклад в общий бюджет:</p>
             <div class="w-full h-3 rounded-full overflow-hidden flex gap-0.5">
-              <div class="bg-sky-500 h-full transition-all duration-500" style="width: ${mePercent}%"></div>
-              <div class="bg-rose-500 h-full transition-all duration-500" style="width: ${partnerPercent}%"></div>
+              <div class="bg-sky-500 h-full transition-all duration-500" style="width: ${creatorPct}%"></div>
+              <div class="bg-rose-500 h-full transition-all duration-500" style="width: ${partnerPct}%"></div>
             </div>
             <div class="grid grid-cols-2 gap-2 pt-1">
               <div class="bg-sky-500/10 rounded-xl p-2.5">
                 <div class="flex items-center justify-between text-xs font-semibold text-sky-700 dark:text-sky-300">
-                  <span>👤 ${escapeHtml(state.profile.meName)}</span>
-                  <span>${mePercent}%</span>
+                  <span class="truncate">👤 ${escapeHtml(creatorName)}</span>
+                  <span>${creatorPct}%</span>
                 </div>
-                <p class="text-sm font-bold mt-0.5">${formatMoney(meSpent)}</p>
+                <p class="text-sm font-bold mt-0.5">${formatMoney(creatorSpent)}</p>
               </div>
               <div class="bg-rose-500/10 rounded-xl p-2.5">
                 <div class="flex items-center justify-between text-xs font-semibold text-rose-700 dark:text-rose-300">
-                  <span>💕 ${escapeHtml(state.profile.partnerName)}</span>
-                  <span>${partnerPercent}%</span>
+                  <span class="truncate">💕 ${escapeHtml(partnerName)}</span>
+                  <span>${partnerPct}%</span>
                 </div>
                 <p class="text-sm font-bold mt-0.5">${formatMoney(partnerSpent)}</p>
               </div>
@@ -640,15 +919,21 @@
         </div>
 
         <div class="flex items-center justify-between px-1">
-          <h3 class="text-sm font-bold">Последние траты</h3>
+          <h3 class="text-sm font-bold">История трат</h3>
           <span class="text-[11px] text-slate-400">Личные скрыты</span>
         </div>
 
         <div class="space-y-2">
-          ${visibleExpenses.map(exp => {
+          ${visibleExpenses.length === 0 ? `
+            <div class="bg-white/60 dark:bg-[#212d3b]/60 rounded-2xl p-8 text-center space-y-1.5">
+              <div class="text-2xl">💸</div>
+              <p class="text-sm font-semibold">Трат пока нет</p>
+              <p class="text-xs text-slate-400">Нажмите «+ Расход» справа внизу, чтобы записать покупку</p>
+            </div>
+          ` : visibleExpenses.map(exp => {
             const meta = getCategoryMeta(exp.category);
-            const isMe = exp.paidBy === 'me';
-            const payerName = isMe ? state.profile.meName : state.profile.partnerName;
+            const isCreator = exp.paidBy === 'creator';
+            const payerName = getAuthorLabel(exp.paidBy);
             return `
               <div class="bg-white dark:bg-[#212d3b] rounded-2xl p-3.5 shadow-sm flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl ${meta.bg} flex items-center justify-center text-lg shrink-0">
@@ -660,7 +945,7 @@
                     ${!exp.isShared ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium">🔒 Личное</span>' : ''}
                   </div>
                   <p class="text-[11px] text-slate-400 mt-0.5">
-                    ${exp.category} • <span class="font-medium ${isMe ? 'text-sky-500' : 'text-rose-500'}">${escapeHtml(payerName)}</span> • ${exp.date}
+                    ${exp.category} • <span class="font-medium ${isCreator ? 'text-sky-500' : 'text-rose-500'}">${escapeHtml(payerName)}</span> • ${exp.date}
                   </p>
                 </div>
                 <div class="text-right shrink-0 flex items-center gap-2">
@@ -680,8 +965,9 @@
 
     // 3. КОПИЛКИ И ВИШЛИСТЫ
     function renderGoalsScreen() {
-      const targetOwner = state.wishlistView === 'mine' ? state.currentRole : (state.currentRole === 'me' ? 'partner' : 'me');
-      const items = state.wishlist.filter(w => w.owner === targetOwner);
+      const partnerRole = session.myRole === 'creator' ? 'partner' : 'creator';
+      const targetOwner = session.wishlistView === 'mine' ? session.myRole : partnerRole;
+      const items = roomData.wishlist.filter(w => w.owner === targetOwner);
 
       return `
         <div class="flex items-center justify-between px-1">
@@ -690,7 +976,14 @@
         </div>
 
         <div class="space-y-3">
-          ${state.goals.map(goal => {
+          ${roomData.goals.length === 0 ? `
+            <div class="bg-white/60 dark:bg-[#212d3b]/60 rounded-2xl p-6 text-center space-y-2">
+              <div class="text-2xl">🎯</div>
+              <p class="text-sm font-semibold">Общих копилок пока нет</p>
+              <p class="text-xs text-slate-400">Создайте общую цель, например на отпуск или покупку для дома</p>
+              <button onclick="openNewGoalModal()" class="mt-1 px-4 py-2 rounded-xl bg-[#2481cc] text-white text-xs font-semibold">Создать первую копилку</button>
+            </div>
+          ` : roomData.goals.map(goal => {
             const pct = Math.min(100, Math.round((goal.current / goal.target) * 100));
             return `
               <div class="bg-white dark:bg-[#212d3b] rounded-2xl p-4 shadow-sm space-y-3">
@@ -701,7 +994,14 @@
                       Накоплено <span class="font-semibold text-slate-900 dark:text-white">${formatMoney(goal.current)}</span> из ${formatMoney(goal.target)}
                     </p>
                   </div>
-                  <span class="text-xs font-bold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">${pct}%</span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">${pct}%</span>
+                    <button onclick="deleteGoal(${goal.id})" class="p-1 text-slate-400 hover:text-rose-500 transition">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
 
                 <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
@@ -726,25 +1026,26 @@
 
           <div class="bg-white dark:bg-[#212d3b] p-1 rounded-xl grid grid-cols-2 gap-1 shadow-sm">
             <button onclick="setWishlistView('partner')" class="py-2 rounded-lg text-xs font-semibold transition ${
-              state.wishlistView === 'partner'
-                ? 'bg-[#2481cc] text-white shadow-sm'
-                : 'text-slate-500 dark:text-slate-400'
+              session.wishlistView === 'partner' ? 'bg-[#2481cc] text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'
             }">🎁 Вишлист партнёра</button>
             <button onclick="setWishlistView('mine')" class="py-2 rounded-lg text-xs font-semibold transition ${
-              state.wishlistView === 'mine'
-                ? 'bg-[#2481cc] text-white shadow-sm'
-                : 'text-slate-500 dark:text-slate-400'
+              session.wishlistView === 'mine' ? 'bg-[#2481cc] text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'
             }">✨ Мой вишлист</button>
           </div>
 
           <div class="space-y-2">
             ${items.length === 0 ? `
-              <div class="text-center py-6 text-slate-400 text-xs">
-                Список желаний пока пуст ✨
+              <div class="bg-white/60 dark:bg-[#212d3b]/60 rounded-2xl p-6 text-center space-y-1">
+                <p class="text-xs font-semibold text-slate-500 dark:text-slate-300">
+                  ${session.wishlistView === 'mine' ? 'Ваш вишлист пока пуст' : 'У партнёра пока нет желаний'}
+                </p>
+                <p class="text-[11px] text-slate-400">
+                  ${session.wishlistView === 'mine' ? 'Нажмите «+ Желание», чтобы добавить идею подарка' : 'Когда партнёр добавит желания, вы сможете тайно их забронировать'}
+                </p>
               </div>
             ` : items.map(item => {
-              const viewingOwnList = state.wishlistView === 'mine';
-              const isBookedByMe = item.bookedBy === state.currentRole;
+              const viewingOwnList = session.wishlistView === 'mine';
+              const isBookedByMe = item.bookedBy === session.myRole;
 
               return `
                 <div class="bg-white dark:bg-[#212d3b] rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3">
@@ -764,9 +1065,7 @@
                     </button>
                   ` : `
                     <button onclick="toggleBookWish(${item.id})" class="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 transition active:scale-95 ${
-                      isBookedByMe
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                        : 'bg-[#2481cc] text-white shadow-sm'
+                      isBookedByMe ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'bg-[#2481cc] text-white shadow-sm'
                     }">
                       ${isBookedByMe ? '🤫 Забронировано вами' : 'Забронировать тайно'}
                     </button>
@@ -781,29 +1080,34 @@
 
     // 4. НАША ПАРА
     function renderCoupleScreen() {
-      const completedTodos = state.todos.filter(t => t.done).length;
+      const completedTodos = roomData.todos.filter(t => t.done).length;
       const daysTogether = calculateDaysTogether();
+      const myName = getMyName();
+      const partnerName = getPartnerName();
+      const isConnected = roomData.status === 'active';
 
       return `
         <div class="bg-gradient-to-br from-[#2481cc] to-rose-500 rounded-3xl p-5 text-white shadow-lg relative overflow-hidden">
           <div class="flex items-center justify-center gap-3 mb-3">
             <div class="w-14 h-14 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl font-bold border-2 border-white/50">
-              ${escapeHtml(state.profile.meName[0] || 'К')}
+              ${escapeHtml((myName[0] || 'В').toUpperCase())}
             </div>
             <div class="w-8 h-8 rounded-full bg-white text-rose-500 flex items-center justify-center shadow">
-              ❤️
+              ${isConnected ? '❤️' : '⏳'}
             </div>
             <div class="w-14 h-14 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl font-bold border-2 border-white/50">
-              ${escapeHtml(state.profile.partnerName[0] || 'А')}
+              ${isConnected ? escapeHtml((partnerName[0] || 'П').toUpperCase()) : '?'}
             </div>
           </div>
-          <h2 class="text-center text-lg font-bold">${escapeHtml(state.profile.meName)} + ${escapeHtml(state.profile.partnerName)}</h2>
+          <h2 class="text-center text-lg font-bold">
+            ${isConnected ? `${escapeHtml(myName)} + ${escapeHtml(partnerName)}` : `${escapeHtml(myName)} (ожидаем партнёра)`}
+          </h2>
           <p class="text-center text-xs text-white/85 mt-0.5">Вместе уже ${daysTogether} дн.</p>
 
           <div class="grid grid-cols-2 gap-2.5 mt-4">
             <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5 text-center">
-              <p class="text-lg font-bold">🔥 ${state.profile.streakDays}</p>
-              <p class="text-[11px] text-white/85">дней подряд без просрочек</p>
+              <p class="text-lg font-bold">🔥 ${roomData.streakDays}</p>
+              <p class="text-[11px] text-white/85">дней подряд вместе</p>
             </div>
             <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5 text-center">
               <p class="text-lg font-bold">✅ ${completedTodos}</p>
@@ -812,15 +1116,16 @@
           </div>
         </div>
 
-        <!-- Приглашение в Telegram -->
         <div class="bg-white dark:bg-[#212d3b] rounded-2xl p-4 shadow-sm space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-bold">Приглашение в общую комнату</h3>
-              <p class="text-xs text-slate-400 mt-0.5">Отправьте приглашение партнёру в Telegram</p>
+              <h3 class="text-sm font-bold">Код вашей комнаты</h3>
+              <p class="text-xs text-slate-400 mt-0.5">
+                ${isConnected ? 'Партнёр успешно подключён' : 'Отправьте ссылку партнёру для входа'}
+              </p>
             </div>
             <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[#2481cc] dark:text-sky-400">
-              ${escapeHtml(state.profile.inviteCode)}
+              ${escapeHtml(session.roomCode)}
             </span>
           </div>
 
@@ -834,36 +1139,30 @@
           </div>
         </div>
 
-        <!-- Настройки пары -->
-        <form onsubmit="saveCoupleSettings(event)" class="bg-white dark:bg-[#212d3b] rounded-2xl p-4 shadow-sm space-y-3">
+        <form onsubmit="saveCoupleSettings(event)" class="bg-white dark:bg-[#212d3b] rounded-2xl p-4 shadow-sm space-y-3.5">
           <h3 class="text-sm font-bold">Настройки пространства</h3>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Ваше имя</label>
-              <input id="set-me-name" type="text" value="${escapeHtml(state.profile.meName)}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2 text-xs font-medium outline-none" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Имя партнёра</label>
-              <input id="set-partner-name" type="text" value="${escapeHtml(state.profile.partnerName)}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2 text-xs font-medium outline-none" />
-            </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Ваше имя в комнате</label>
+            <input id="set-my-name" type="text" enterkeyhint="done" value="${escapeHtml(myName)}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 text-xs font-medium outline-none" />
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Дата начала отношений</label>
-              <input id="set-start-date" type="date" value="${escapeHtml(state.profile.startDate)}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2 text-xs font-medium outline-none" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Лимит бюджета (₽)</label>
-              <input id="set-limit" type="number" value="${state.profile.monthlyLimit}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2 text-xs font-medium outline-none" />
-            </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Дата начала отношений</label>
+            <input id="set-start-date" type="date" value="${escapeHtml(roomData.startDate)}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 text-xs font-medium outline-none" />
           </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Месячный лимит бюджета (₽)</label>
+            <input id="set-limit" type="number" inputmode="numeric" enterkeyhint="done" value="${roomData.monthlyLimit}" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 text-xs font-medium outline-none" />
+          </div>
+
           <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold active:scale-95 transition">
             Сохранить настройки
           </button>
         </form>
 
-        <button onclick="resetDemoData()" class="w-full py-2.5 rounded-2xl border border-rose-500/30 text-rose-500 text-xs font-semibold hover:bg-rose-500/10 transition">
-          Сбросить демо-данные к исходным
+        <button onclick="leaveCurrentRoom()" class="w-full py-2.5 rounded-2xl border border-rose-500/30 text-rose-500 text-xs font-semibold hover:bg-rose-500/10 transition">
+          Выйти из текущей комнаты
         </button>
       `;
     }
@@ -871,176 +1170,173 @@
     // --- ДЕЙСТВИЯ ---
     function setTodoFilter(f) {
       haptic('light');
-      state.todoFilter = f;
-      saveState();
+      session.todoFilter = f;
       render();
     }
 
-    function quickAddTodo(e) {
+    async function quickAddTodo(e) {
       e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
       const input = document.getElementById('quick-todo-input');
       const cat = document.getElementById('quick-todo-cat').value;
       const title = input.value.trim();
       if (!title) return;
 
       haptic('success');
-      state.todos.unshift({
+      roomData.todos.unshift({
         id: Date.now(),
         title,
         category: cat,
         done: false,
-        author: state.currentRole,
+        author: session.myRole,
         time: 'Только что'
       });
-      saveState();
       render();
       showToast('Добавлено в общий список', '✅');
+      await pushRoomToDB();
     }
 
-    function toggleTodo(id) {
-      const item = state.todos.find(t => t.id === id);
-      if (item) {
-        item.done = !item.done;
-        haptic(item.done ? 'success' : 'light');
-        saveState();
-        render();
-        if (item.done) showToast('Выполнено!', '🎉');
-      }
+    async function toggleTodo(id) {
+      const item = roomData.todos.find(t => t.id === id);
+      if (!item) return;
+      item.done = !item.done;
+      haptic(item.done ? 'success' : 'light');
+      render();
+      await pushRoomToDB();
     }
 
-    function deleteTodo(id) {
+    async function deleteTodo(id) {
       haptic('medium');
-      state.todos = state.todos.filter(t => t.id !== id);
-      saveState();
+      roomData.todos = roomData.todos.filter(t => t.id !== id);
       render();
       showToast('Задача удалена', '🗑️');
+      await pushRoomToDB();
     }
 
-    function deleteExpense(id) {
+    async function deleteExpense(id) {
       haptic('medium');
-      state.expenses = state.expenses.filter(e => e.id !== id);
-      saveState();
+      roomData.expenses = roomData.expenses.filter(e => e.id !== id);
       render();
       showToast('Расход удалён', '🗑️');
+      await pushRoomToDB();
     }
 
-    function topUpGoal(goalId, amount) {
-      const goal = state.goals.find(g => g.id === goalId);
-      if (goal) {
-        haptic('success');
-        goal.current += amount;
-        saveState();
-        render();
-        showToast(`Копилка пополнена на ${formatMoney(amount)}`, '💰');
-      }
+    async function deleteGoal(id) {
+      haptic('medium');
+      roomData.goals = roomData.goals.filter(g => g.id !== id);
+      render();
+      showToast('Копилка удалена', '🗑️');
+      await pushRoomToDB();
+    }
+
+    async function topUpGoal(goalId, amount) {
+      const goal = roomData.goals.find(g => g.id === goalId);
+      if (!goal) return;
+      haptic('success');
+      goal.current += amount;
+      render();
+      showToast(`Копилка пополнена на ${formatMoney(amount)}`, '💰');
+      await pushRoomToDB();
     }
 
     function setWishlistView(view) {
       haptic('light');
-      state.wishlistView = view;
-      saveState();
+      session.wishlistView = view;
       render();
     }
 
-    function toggleBookWish(wishId) {
-      const item = state.wishlist.find(w => w.id === wishId);
+    async function toggleBookWish(wishId) {
+      const item = roomData.wishlist.find(w => w.id === wishId);
       if (!item) return;
-      if (item.bookedBy === state.currentRole) {
+      if (item.bookedBy === session.myRole) {
         item.bookedBy = null;
         haptic('light');
         showToast('Бронь снята', '↩️');
       } else {
-        item.bookedBy = state.currentRole;
+        item.bookedBy = session.myRole;
         haptic('success');
         showToast('Подарок тайно забронирован вами!', '🤫');
       }
-      saveState();
       render();
+      await pushRoomToDB();
     }
 
-    function deleteWish(wishId) {
+    async function deleteWish(wishId) {
       haptic('medium');
-      state.wishlist = state.wishlist.filter(w => w.id !== wishId);
-      saveState();
+      roomData.wishlist = roomData.wishlist.filter(w => w.id !== wishId);
       render();
       showToast('Удалено из вишлиста', '🗑️');
+      await pushRoomToDB();
     }
 
     function getInviteUrl() {
-      return `https://t.me/${BOT_USERNAME}?startapp=${encodeURIComponent(state.profile.inviteCode)}`;
+      return `https://t.me/${BOT_USERNAME}?startapp=${encodeURIComponent(session.roomCode)}`;
     }
 
     function shareInviteToTelegram() {
       haptic('light');
       const url = getInviteUrl();
-      const text = `Присоединяйся в наше пространство «Вдвоём» ❤️ Код комнаты: ${state.profile.inviteCode}`;
+      const text = `Присоединяйся в наше пространство «Вдвоём» ❤️ Код комнаты: ${session.roomCode}`;
       const shareLink = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
-      if (tg && tg.openTelegramLink) {
-        tg.openTelegramLink(shareLink);
-      } else {
-        window.open(shareLink, '_blank');
-      }
+      if (tg && tg.openTelegramLink) tg.openTelegramLink(shareLink);
+      else window.open(shareLink, '_blank');
     }
 
     function copyInviteLink() {
       haptic('success');
       const link = getInviteUrl();
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link).then(() => {
-          showToast('Ссылка приглашения скопирована!', '🔗');
-        }).catch(() => fallbackCopy(link));
+        navigator.clipboard.writeText(link).then(() => showToast('Ссылка скопирована!', '🔗'));
       } else {
-        fallbackCopy(link);
+        const temp = document.createElement('textarea');
+        temp.value = link;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast('Ссылка скопирована!', '🔗');
       }
     }
 
-    function fallbackCopy(text) {
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
-      showToast('Ссылка скопирована!', '🔗');
-    }
-
-    function saveCoupleSettings(e) {
+    async function saveCoupleSettings(e) {
       e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
       haptic('success');
-      const meName = document.getElementById('set-me-name').value.trim() || 'Кирилл';
-      const partnerName = document.getElementById('set-partner-name').value.trim() || 'Алина';
-      const startDate = document.getElementById('set-start-date').value || getDefaultStartDate();
-      const limit = parseInt(document.getElementById('set-limit').value, 10) || 85000;
 
-      state.profile.meName = meName;
-      state.profile.partnerName = partnerName;
-      state.profile.startDate = startDate;
-      state.profile.monthlyLimit = limit;
-      saveState();
-      updateHeaderRoleUI();
+      const newName = document.getElementById('set-my-name').value.trim();
+      const startDate = document.getElementById('set-start-date').value || getTodayDate();
+      const limit = parseInt(document.getElementById('set-limit').value, 10) || 50000;
+
+      if (newName) {
+        session.userName = newName;
+        if (session.myRole === 'creator') roomData.creatorName = newName;
+        else roomData.partnerName = newName;
+      }
+      roomData.startDate = startDate;
+      roomData.monthlyLimit = limit;
+
+      saveLocalSession();
       render();
       showToast('Настройки сохранены', '💾');
+      await pushRoomToDB();
     }
 
-    function resetDemoData() {
+    function leaveCurrentRoom() {
       haptic('warning');
-      localStorage.removeItem(STORAGE_KEY);
-      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-      initTelegramSDK();
-      saveState();
-      applyTheme();
-      updateHeaderRoleUI();
-      updateNavUI();
+      if (realtimeChannel && db) db.removeChannel(realtimeChannel);
+      session.roomCode = '';
+      session.pendingInvite = null;
+      saveLocalSession();
       render();
-      showToast('Демо-данные восстановлены', '🔄');
+      showToast('Вы вышли из комнаты', '👋');
     }
 
     // --- МОДАЛЬНЫЕ ОКНА ---
     function openCurrentModal() {
       haptic('light');
-      if (state.activeTab === 'todos') openNewTodoModal();
-      else if (state.activeTab === 'budget') openNewExpenseModal();
-      else if (state.activeTab === 'goals') openNewWishModal();
+      if (session.activeTab === 'todos') openNewTodoModal();
+      else if (session.activeTab === 'budget') openNewExpenseModal();
+      else if (session.activeTab === 'goals') openNewWishModal();
     }
 
     function openModalWithHtml(html) {
@@ -1051,6 +1347,7 @@
     }
 
     function closeModal() {
+      if (document.activeElement) document.activeElement.blur();
       document.getElementById('modal-backdrop').classList.add('hidden');
     }
 
@@ -1063,7 +1360,7 @@
         <form onsubmit="submitNewTodo(event)" class="space-y-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Что нужно сделать или купить?</label>
-            <input id="modal-todo-title" type="text" required placeholder="Например: Купить билеты в театр" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+            <input id="modal-todo-title" type="text" enterkeyhint="done" required placeholder="Например: Купить продукты на ужин" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Категория</label>
@@ -1079,24 +1376,25 @@
       setTimeout(() => document.getElementById('modal-todo-title')?.focus(), 50);
     }
 
-    function submitNewTodo(e) {
+    async function submitNewTodo(e) {
       e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
       const title = document.getElementById('modal-todo-title').value.trim();
       const category = document.getElementById('modal-todo-cat').value;
       if (!title) return;
       haptic('success');
-      state.todos.unshift({
+      roomData.todos.unshift({
         id: Date.now(),
         title,
         category,
         done: false,
-        author: state.currentRole,
+        author: session.myRole,
         time: 'Только что'
       });
-      saveState();
       closeModal();
       render();
       showToast('Задача добавлена', '✅');
+      await pushRoomToDB();
     }
 
     function openNewExpenseModal() {
@@ -1108,30 +1406,21 @@
         <form onsubmit="submitNewExpense(event)" class="space-y-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Сумма (₽)</label>
-            <input id="modal-exp-amount" type="number" inputmode="numeric" min="1" required placeholder="1500" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-base font-bold outline-none" />
+            <input id="modal-exp-amount" type="number" inputmode="numeric" enterkeyhint="done" min="1" required placeholder="1500" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-base font-bold outline-none" />
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Категория</label>
-              <select id="modal-exp-cat" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 text-xs font-medium outline-none">
-                <option value="Продукты">🛒 Продукты</option>
-                <option value="Кафе/Свидания">🍷 Кафе/Свидания</option>
-                <option value="Дом/ЖКХ">🏠 Дом/ЖКХ</option>
-                <option value="Транспорт">🚕 Транспорт</option>
-                <option value="Подарки">🎁 Подарки</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Кто платил</label>
-              <select id="modal-exp-payer" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2.5 text-xs font-medium outline-none">
-                <option value="me" ${state.currentRole === 'me' ? 'selected' : ''}>👤 ${escapeHtml(state.profile.meName)}</option>
-                <option value="partner" ${state.currentRole === 'partner' ? 'selected' : ''}>💕 ${escapeHtml(state.profile.partnerName)}</option>
-              </select>
-            </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Категория</label>
+            <select id="modal-exp-cat" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none">
+              <option value="Продукты">🛒 Продукты</option>
+              <option value="Кафе/Свидания">🍷 Кафе/Свидания</option>
+              <option value="Дом/ЖКХ">🏠 Дом/ЖКХ</option>
+              <option value="Транспорт">🚕 Транспорт</option>
+              <option value="Подарки">🎁 Подарки</option>
+            </select>
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Комментарий</label>
-            <input id="modal-exp-comment" type="text" placeholder="Например: Кофе и круассаны" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+            <input id="modal-exp-comment" type="text" enterkeyhint="done" placeholder="Например: Кофе и десерт" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
           </div>
           <label class="flex items-center justify-between bg-slate-100 dark:bg-slate-800 px-3.5 py-2.5 rounded-xl cursor-pointer">
             <span class="text-xs font-medium">Общий расход (виден партнёру)</span>
@@ -1143,30 +1432,30 @@
       setTimeout(() => document.getElementById('modal-exp-amount')?.focus(), 50);
     }
 
-    function submitNewExpense(e) {
+    async function submitNewExpense(e) {
       e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
       const amount = parseInt(document.getElementById('modal-exp-amount').value, 10);
       const category = document.getElementById('modal-exp-cat').value;
-      const paidBy = document.getElementById('modal-exp-payer').value;
       const comment = document.getElementById('modal-exp-comment').value.trim();
       const isShared = document.getElementById('modal-exp-shared').checked;
 
       if (!amount || amount <= 0) return;
 
       haptic('success');
-      state.expenses.unshift({
+      roomData.expenses.unshift({
         id: Date.now(),
         amount,
         category,
         comment: comment || category,
-        paidBy,
+        paidBy: session.myRole,
         isShared,
         date: 'Только что'
       });
-      saveState();
       closeModal();
       render();
       showToast(isShared ? 'Общий расход добавлен' : 'Личный расход сохранён скрыто', '💸');
+      await pushRoomToDB();
     }
 
     function openNewGoalModal() {
@@ -1178,35 +1467,37 @@
         <form onsubmit="submitNewGoal(event)" class="space-y-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Название цели</label>
-            <input id="modal-goal-title" type="text" required placeholder="Например: Поездка в горы 🏔️" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+            <input id="modal-goal-title" type="text" enterkeyhint="done" required placeholder="Например: Отпуск у моря 🌴" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Целевая сумма (₽)</label>
-            <input id="modal-goal-target" type="number" inputmode="numeric" min="100" required placeholder="60000" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none" />
+            <input id="modal-goal-target" type="number" inputmode="numeric" enterkeyhint="done" min="100" required placeholder="100000" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none" />
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-[#2481cc] text-white text-sm font-semibold">Создать копилку</button>
         </form>
       `);
+      setTimeout(() => document.getElementById('modal-goal-title')?.focus(), 50);
     }
 
-    function submitNewGoal(e) {
+    async function submitNewGoal(e) {
       e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
       const title = document.getElementById('modal-goal-title').value.trim();
       const target = parseInt(document.getElementById('modal-goal-target').value, 10);
       if (!title || !target) return;
 
       haptic('success');
-      state.goals.push({
+      roomData.goals.push({
         id: Date.now(),
         title,
         current: 0,
         target,
-        color: 'from-emerald-500 to-teal-400'
+        color: 'from-sky-500 to-cyan-400'
       });
-      saveState();
       closeModal();
       render();
       showToast('Новая цель создана!', '🎯');
+      await pushRoomToDB();
     }
 
     function openTopUpModal(goalId) {
@@ -1218,7 +1509,7 @@
         <form onsubmit="submitCustomTopUp(event, ${goalId})" class="space-y-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Сумма пополнения (₽)</label>
-            <input id="modal-topup-amount" type="number" inputmode="numeric" min="1" required placeholder="2500" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-base font-bold outline-none" />
+            <input id="modal-topup-amount" type="number" inputmode="numeric" enterkeyhint="done" min="1" required placeholder="2500" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-base font-bold outline-none" />
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-[#2481cc] text-white text-sm font-semibold">Пополнить</button>
         </form>
@@ -1226,12 +1517,13 @@
       setTimeout(() => document.getElementById('modal-topup-amount')?.focus(), 50);
     }
 
-    function submitCustomTopUp(e, goalId) {
+    async function submitCustomTopUp(e, goalId) {
       e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
       const amount = parseInt(document.getElementById('modal-topup-amount').value, 10);
       if (!amount || amount <= 0) return;
       closeModal();
-      topUpGoal(goalId, amount);
+      await topUpGoal(goalId, amount);
     }
 
     function openNewWishModal() {
@@ -1243,16 +1535,16 @@
         <form onsubmit="submitNewWish(event)" class="space-y-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Что хотите в подарок?</label>
-            <input id="modal-wish-title" type="text" required placeholder="Например: Умная колонка Яндекс Станция" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+            <input id="modal-wish-title" type="text" enterkeyhint="done" required placeholder="Например: Наушники или книга" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs text-slate-400 mb-1">Примерная цена (₽)</label>
-              <input id="modal-wish-price" type="number" inputmode="numeric" min="0" required placeholder="9900" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none" />
+              <input id="modal-wish-price" type="number" inputmode="numeric" enterkeyhint="done" min="0" required placeholder="5000" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none" />
             </div>
             <div>
               <label class="block text-xs text-slate-400 mb-1">Где купить (ссылка)</label>
-              <input id="modal-wish-link" type="text" placeholder="ozon.ru" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+              <input id="modal-wish-link" type="text" enterkeyhint="done" placeholder="ozon.ru" class="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none" />
             </div>
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-[#2481cc] text-white text-sm font-semibold">Добавить желание</button>
@@ -1261,37 +1553,31 @@
       setTimeout(() => document.getElementById('modal-wish-title')?.focus(), 50);
     }
 
-    function submitNewWish(e) {
+    async function submitNewWish(e) {
       e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
       const title = document.getElementById('modal-wish-title').value.trim();
       const price = parseInt(document.getElementById('modal-wish-price').value, 10) || 0;
       const link = document.getElementById('modal-wish-link').value.trim();
       if (!title) return;
 
       haptic('success');
-      state.wishlist.unshift({
+      roomData.wishlist.unshift({
         id: Date.now(),
-        owner: state.currentRole,
+        owner: session.myRole,
         title,
         price,
         link,
         bookedBy: null
       });
-      state.wishlistView = 'mine';
-      saveState();
+      session.wishlistView = 'mine';
       closeModal();
       render();
       showToast('Добавлено в ваш вишлист!', '🎁');
+      await pushRoomToDB();
     }
 
-    // --- ЗАПУСК ---
-    window.onload = function () {
-      initTelegramSDK();
-      applyTheme();
-      updateHeaderRoleUI();
-      updateNavUI();
-      render();
-    };
+    window.onload = initApp;
   </script>
 </body>
 </html>
